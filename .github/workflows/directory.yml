@@ -1,0 +1,54 @@
+name: directory
+
+# Rebuilds the directory table in README.md from people/*.md, on every change to people/ and once a
+# day (merged pull request counts change even when no page does). A changed table is committed to main
+# through the contents API, so github-actions[bot] is the author of a signed commit and the job needs no
+# git identity or push credentials. The update names the README.md that was checked out, so if main has
+# a newer README.md the API refuses it and the next run starts again from the new one.
+
+on:
+  push:
+    branches: [main]
+    paths: ["people/**"]
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: directory
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: rebuild the table
+        run: python3 scripts/build_index.py
+
+      - name: commit if the table changed
+        run: |
+          if git diff --quiet -- README.md; then
+            echo "The directory is up to date."
+            exit 0
+          fi
+          git diff --stat -- README.md
+          sha=$(git rev-parse HEAD:README.md)
+          base64 -w0 README.md > "$RUNNER_TEMP/readme.b64"
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/README.md" \
+            -f message="Refresh directory" \
+            -f branch=main \
+            -f sha="$sha" \
+            -F content=@"$RUNNER_TEMP/readme.b64" \
+            --jq '"Committed " + .commit.sha'

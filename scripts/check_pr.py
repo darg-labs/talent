@@ -16,13 +16,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from entry import validate  # noqa: E402
+from hub import MAINTAINERS, ORG, WALL_URL  # noqa: E402
 
-ORG = "darg-labs"
 API = "https://api.github.com"
 
 
 def get(url: str, raw: bool = False):
-    req = urllib.request.Request(url, headers={"User-Agent": "darg-labs-talent-check",
+    req = urllib.request.Request(url, headers={"User-Agent": "talent-hub-check",
                                                "Accept": "application/vnd.github+json"})
     token = os.environ.get("GITHUB_TOKEN")
     if token and url.startswith(API):
@@ -42,15 +42,44 @@ def has_uploaded_avatar(avatar_url: str) -> bool:
     return colours is None or len(colours) > 2
 
 
-def eligibility(login: str) -> list[str]:
-    problems: list[str] = []
+def in_good_standing(login: str) -> str | None:
+    """None if GitHub lists the account publicly, else the reason.
+
+    A flagged or suspended account is hidden from user search: the search
+    either fails with 422 or returns no results.
+    """
     try:
         hits = get(f"{API}/search/users?q={urllib.parse.quote('user:' + login)}")
     except urllib.error.HTTPError as exc:
-        return [f"GitHub reports the account '{login}' as unavailable ({exc.code})"]
+        if exc.code != 422:
+            raise  # rate limits and outages fail the run loudly instead of blaming the account
+        return f"GitHub reports the account '{login}' as unavailable ({exc.code})"
     if hits.get("total_count", 0) == 0:
-        return [f"GitHub does not list the account '{login}' publicly"]
+        return f"GitHub does not list the account '{login}' publicly"
+    return None
+
+
+def merged_pr_count(login: str) -> int:
+    """Merged pull requests by `login` in public repositories of the org."""
+    q = urllib.parse.quote(f"org:{ORG} is:public is:pr is:merged author:{login}")
+    return get(f"{API}/search/issues?q={q}&per_page=1").get("total_count", 0)
+
+
+def on_contributor_wall(login: str) -> bool:
+    """True if the organisation profile's contributor wall shows `login` (credited issues,
+    discussion threads or commits count there, not only merged pull requests)."""
+    wall = get(WALL_URL, raw=True).decode("utf-8", "replace")
+    return f'alt="{login.lower()}"' in wall.lower()
+
+
+def eligibility(login: str) -> list[str]:
+    reason = in_good_standing(login)
+    if reason:
+        return [reason]
+    problems: list[str] = []
     user = get(f"{API}/users/{urllib.parse.quote(login)}")
+    if user.get("type") != "User":
+        return [f"'{login}' is not a personal account"]
     if not (user.get("name") or "").strip():
         problems.append("profile: set a display name at https://github.com/settings/profile")
     if not (user.get("bio") or "").strip():
@@ -60,20 +89,19 @@ def eligibility(login: str) -> list[str]:
         problems.append("profile: add a location, company, website or social account")
     if not has_uploaded_avatar(user["avatar_url"]):
         problems.append("profile: upload a profile picture (the default generated pattern doesn't count)")
-    q = urllib.parse.quote(f"org:{ORG} is:pr is:merged author:{login}")
-    merged = get(f"{API}/search/issues?q={q}&per_page=1").get("total_count", 0)
-    if not merged:
-        wall = get(f"https://raw.githubusercontent.com/{ORG}/.github/main/profile/README.md", raw=True)
-        if f'alt="{login}"'.lower().encode() not in wall.lower():
-            problems.append("no merged pull request in a darg-labs project yet, "
-                            "and not on the org contributor wall")
+    if merged_pr_count(login) < 1 and not on_contributor_wall(login):
+        problems.append(f"no merged pull request in a public {ORG} repository yet, "
+                        "and not on the contributor wall on the organisation profile")
     return problems
 
 
 def main(argv: list[str]) -> int:
     root, author, changed = Path(argv[1]), argv[2], argv[3:]
-    problems: list[str] = []
     own = f"people/{author.lower()}.md"
+    if author.lower() in MAINTAINERS and own not in changed:
+        print(f"OK: maintainer change by {author}, no page to check")
+        return 0
+    problems: list[str] = []
     for name in changed:
         if name != own:
             problems.append(f"{name}: a pull request may only add, change or remove {own}")
@@ -82,6 +110,8 @@ def main(argv: list[str]) -> int:
         problems += validate(path, author)
     if own in changed:
         problems += eligibility(author)
+    if not changed:
+        problems.append("the pull request changes no files")
     for p in problems:
         print(f"::error::{p}")
     if not problems:
