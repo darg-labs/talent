@@ -35,14 +35,17 @@ Who can join, the full steps and the rules for a page are in [`JOINING.md`](JOIN
 ## Directory
 
 <!-- directory:start -->
-_No entries yet. Be the first: see [how to add yourself](JOINING.md)._
+_No entries yet. Be the first: get a [good first issue](https://github.com/orgs/darg-labs/discussions/26) merged, then [add yourself](JOINING.md)._
 <!-- directory:end -->
 
 ## How it works
 
-- **Proof of work, not claims.** You can only be listed after you have a merged pull request or a credited contribution in a darg-labs project, and each page links it. The table shows how many darg-labs pull requests each person has had merged.
-- **Real profiles.** Everyone listed has a complete GitHub profile with a name, bio and their own profile picture.
+- **Proof of work, not claims.** You can only be listed once you have shipped work in a public darg-labs repository: a merged pull request, or a contribution credited on the contributor wall on the [organisation profile](https://github.com/darg-labs) (issues and discussion threads count there too). Your page links that work. An automated check confirms this on every pull request here, along with the page's format and the rules in [`JOINING.md`](JOINING.md).
+- **A table that keeps itself current.** The directory is rebuilt from `people/*.md` whenever a page changes and once a day, and shows how many darg-labs pull requests each person has had merged, linked to the search so you can read them. People available now are listed first.
+- **Real profiles.** Everyone listed has a complete GitHub profile with a name, a bio and their own profile picture, on an account in good standing. Accounts GitHub has flagged or suspended can't be listed.
 - **Run by the maintainers.** The Darg Labs maintainers review and merge every page and every role post.
+- **A directory, not a team.** A page here gives no access to any darg-labs repository and doesn't make anyone a member of the organisation. Contributors are credited on the contributor wall whether or not they have a page, and the contributor teams that help triage each project are separate (see [CONTRIBUTING.md](https://github.com/darg-labs/.github/blob/main/CONTRIBUTING.md#credit-and-contributor-teams)).
+- **Honest results.** Pages that quote a benchmark number say which environment or robot, how many seeds, and whether it was in simulation or on hardware, and link the file it came from, as every Darg Labs README does.
 - **Direct contact.** You deal with people directly. Darg Labs doesn't broker work, take fees or commissions, or stand between you and anyone listed. We don't vouch for anyone beyond the public work linked on their page; do your own checks before hiring.
 - **Volunteer work stays volunteer.** Contributions to darg-labs projects are unpaid. This directory exists so that work can lead to paid work of your own, elsewhere.
 
